@@ -28,10 +28,10 @@ Progress lives on each device separately. Learn on the phone. To move progress: 
 
 ## 2. Where the vocabulary comes from
 
-1. **Built-in decks (1,234 cards in 12 grand topics, ~100 subtopics):** organised like the **Rückblick / Wichtige Redemittel** pages of your books:
+1. **Built-in decks (1,351 cards in 12 grand topics, 100 subtopics):** organised like the **Rückblick / Wichtige Redemittel** pages of your books:
    - **K1–K8** follow Erkundungen B2. Each Kapitel has *Basiswortschatz* plus its Rückblick subtopics (e.g. K4: Am Telefon, Termine, Besprechungen, Studium …), with the matching Begegnungen B1 Redemittel merged in.
    - **A2 Grundlagen**: the 8 Rückblick pages of Begegnungen A2, to rebuild the basics you feel you've forgotten.
-   - **Unregelmäßige Verben**: Perfekt mit sein, Starke Verben A2, Starke Verben B1/B2, Modalverben, Reflexive Verben.
+   - **Unregelmäßige Verben**: Perfekt mit sein, Starke Verben A2, Regelmäßige Verben A2 (with their typical objects: ein Formular ausfüllen, Geld einzahlen …), Starke Verben B1/B2, Modalverben, Reflexive Verben.
    - **Verben mit Präpositionen**: grouped by preposition + case (an + Dativ, auf + Akkusativ …).
    - **Redemittel (Prüfung)**: Erkundungen' Anhang. Meinung äußern, Zustimmen, Widersprechen, Grafik beschreiben, Beschwerde, Vortrag, Forumsbeitrag …
 

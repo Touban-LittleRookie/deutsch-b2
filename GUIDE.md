@@ -43,6 +43,7 @@ Don't add words you understood easily. The goal is the words you *missed*, not t
 ## 3. Daily review (20 min, every day, first thing)
 
 - Open the app → **Lernen**. Do all due cards first, then new ones (20 new/day default).
+- **Which side in front:** each topic page has a switch *Vorne: Deutsch / Englisch / Gemischt*. Redemittel and Verben mit Präpositionen start on *Englisch* (you produce the German, like in the exam); the other topics use the default from **Mehr**. Switch a Kapitel to *Englisch* or *Gemischt* once its words feel familiar (from about week 4).
 - Say the answer **out loud** before revealing. Then rate honestly:
   - **Nochmal** – didn't know it (comes back in this session)
   - **Schwer** – knew it with effort · **Gut** – knew it · **Leicht** – instant

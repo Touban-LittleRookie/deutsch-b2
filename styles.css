@@ -64,6 +64,10 @@ section { display: flex; flex-direction: column; }
 .deck-top { display: flex; align-items: center; gap: 8px; }
 .deck-top h3 { flex: 1; }
 .deck.sub { gap: 10px; padding: 14px 16px; }
+.seg { display: flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 4px 4px 12px; }
+.seg .label { margin-right: auto; }
+.seg button { min-height: 40px; padding: 6px 12px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 600 13px/18px var(--sans); cursor: pointer; transition: background 100ms ease-out; }
+.seg button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
 .bar { height: 6px; background: var(--high); border-radius: 99px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 

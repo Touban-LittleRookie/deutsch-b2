@@ -23,7 +23,11 @@ const ICONS = {
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
 // ---------- state ----------
-const defaults = () => ({ cards: {}, custom: [], log: {}, settings: { newPerDay: 20, dir: "de", exam: "2027-02-19", lastDeck: "K1", autoSpeak: false } });
+const defaults = () => ({ cards: {}, custom: [], log: {}, settings: { newPerDay: 20, dir: "de", dirByDeck: {}, exam: "2027-02-19", lastDeck: "K1", autoSpeak: false } });
+// Exam-production topics start with the meaning in front; the rest follow the global setting
+const DIR_DEFAULT = { RM: "en", VP: "en" };
+const DIRS = [["de", "Deutsch → Bedeutung"], ["en", "Bedeutung → Deutsch"], ["mix", "Gemischt"]];
+const dirFor = deckId => (S.settings.dirByDeck || {})[deckId] || DIR_DEFAULT[deckId] || S.settings.dir;
 let S = load();
 function load() {
   try {
@@ -154,12 +158,20 @@ function deck(deckId) {
     <header class="page-head"><h1>${esc(d.title)}</h1></header>
     <div class="bar"><i style="width:${pct(s)}%"></i></div>
     <a class="btn primary block num" href="#review/${d.id}">Alle Themen lernen · ${s.due} fällig</a>
+    <div class="seg" role="radiogroup" aria-label="Kartenseite vorne">
+      <span class="label">Vorne:</span>${DIRS.map(([v, t]) => `<button role="radio" aria-checked="${dirFor(d.id) === v}" data-dir="${v}">${{ de: "Deutsch", en: "Englisch", mix: "Gemischt" }[v]}</button>`).join("")}
+    </div>
     <section aria-label="Themen"><h2>Themen</h2><ul class="decks">${subs.map(([si, t]) => {
       const x = stats(d.id, si);
       return `<li><a class="panel deck sub" href="#review/${d.id}/${si}">
         <div class="deck-top"><h3>${esc(t)}</h3>${x.due ? `<span class="pill num">${x.due}</span>` : ""}<span class="small muted num">${x.total - x.fresh}/${x.total}</span></div>
         <div class="bar"><i style="width:${pct(x)}%"></i></div></a></li>`;
     }).join("")}</ul></section>`;
+  main.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+    S.settings.dirByDeck = { ...S.settings.dirByDeck, [d.id]: b.dataset.dir }; save();
+    main.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-checked", x === b));
+    toast("Vorne: " + DIRS.find(([v]) => v === b.dataset.dir)[1]);
+  }));
 }
 
 function review(deckId, sub) { qDeck = deckId || "all"; qSub = sub || ""; Q = buildQueue(qDeck, qSub); next(); }
@@ -174,7 +186,8 @@ function next() {
       <a class="btn primary block" href="${qDeck === "all" ? "#home" : "#deck/" + qDeck}">Zurück zum Thema</a></section>`;
     return;
   }
-  cur.face = S.settings.dir === "mix" ? (Math.random() < 0.5 ? "de" : "en") : S.settings.dir;
+  const dir = dirFor(cur.deck);
+  cur.face = dir === "mix" ? (Math.random() < 0.5 ? "de" : "en") : dir;
   drawCard();
 }
 function drawCard() {
@@ -281,7 +294,7 @@ function settings() {
     <form id="s" class="panel form">
       <label>Prüfungsdatum<input type="date" name="exam" value="${st.exam}" required></label>
       <label>Neue Karten pro Tag<input type="number" name="newPerDay" min="0" max="100" value="${st.newPerDay}"></label>
-      <label>Kartenseite vorne<select name="dir">
+      <label>Kartenseite vorne (Standard)<select name="dir">
         <option value="de" ${st.dir === "de" ? "selected" : ""}>Deutsch → Bedeutung (verstehen)</option>
         <option value="en" ${st.dir === "en" ? "selected" : ""}>Bedeutung → Deutsch (sprechen/schreiben)</option>
         <option value="mix" ${st.dir === "mix" ? "selected" : ""}>Gemischt</option></select></label>

@@ -12,7 +12,7 @@ Pass: **60% in each module**. Modules can be passed separately; a failed module 
 
 ## 1. Running the app
 
-App link: **https://touban-littlerookie.github.io/deutsch-b2/**
+App link: **https://deutsch-b2-three.vercel.app/**
 
 **Phone (main device):** open the link once in Chrome (Android) or Safari (iPhone), then install it:
 - Android Chrome: menu ⋮ → **Add to Home screen / Install app**

@@ -3,7 +3,7 @@
 Flashcards, study plan and AI examiner prompts for the Goethe-Zertifikat B2.
 Plain HTML/JS, no build step; installable on phones as a PWA, works offline.
 
-- Open online: https://touban-littlerookie.github.io/deutsch-b2/
+- Open online: https://deutsch-b2-three.vercel.app/
 - Or locally: double-click `index.html`
 - How to study with it: [GUIDE.md](GUIDE.md)
 

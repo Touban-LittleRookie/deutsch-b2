@@ -1,0 +1,312 @@
+"use strict";
+const KEY = "b2-trainer-v1";
+const DAY = 864e5;
+const main = document.getElementById("main");
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Material icons (24px paths)
+const ICONS = {
+  book: "M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z",
+  add: "M13 7h-2v4H7v2h4v4h2v-4h4v-2h-4V7zm-1-5C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z",
+  mic: "M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z",
+  calendar: "M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13z",
+  tune: "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
+  close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  volume: "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z",
+  trash: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+  copy: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+  check: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
+  chevron: "M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z",
+};
+const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+
+// ---------- state ----------
+const defaults = () => ({ cards: {}, custom: [], log: {}, settings: { newPerDay: 20, dir: "de", exam: "2027-02-19", lastDeck: "K1", autoSpeak: false } });
+let S = load();
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s) return { ...defaults(), ...s, settings: { ...defaults().settings, ...s.settings } };
+  } catch (e) { /* corrupted storage: start fresh */ }
+  return defaults();
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+
+const pad = n => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const midnight = () => new Date().setHours(0, 0, 0, 0);
+const todayLog = () => (S.log[today()] ||= { new: 0, done: 0 });
+const deckTitle = id => (DECKS.find(d => d.id === id) || {}).title || id;
+
+function allCards() {
+  const out = [];
+  DECKS.forEach(d => d.cards.forEach(c => out.push({ id: d.id + ":" + c[0], deck: d.id, de: c[0], en: c[1], ex: c[2] || "" })));
+  return out.concat(S.custom);
+}
+
+function stats(deckId) {
+  const now = Date.now();
+  let due = 0, fresh = 0, total = 0;
+  allCards().forEach(c => {
+    if (deckId !== "all" && c.deck !== deckId) return;
+    total++;
+    const s = S.cards[c.id];
+    if (!s) fresh++; else if (s.d <= now) due++;
+  });
+  return { due, fresh, total };
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// ---------- spaced repetition (simplified SM-2) ----------
+let Q = [], cur = null, shown = false, qDeck = "all";
+
+function buildQueue(deckId) {
+  const now = Date.now();
+  const cards = allCards().filter(c => deckId === "all" || c.deck === deckId);
+  const due = shuffle(cards.filter(c => S.cards[c.id] && S.cards[c.id].d <= now));
+  const left = Math.max(0, S.settings.newPerDay - todayLog().new);
+  // your own words (from the books) come before the starter cards
+  const fresh = cards.filter(c => !S.cards[c.id]).sort((a, b) => (b.own ? 1 : 0) - (a.own ? 1 : 0)).slice(0, left);
+  return due.concat(fresh);
+}
+
+function grade(g) {
+  const isNew = !S.cards[cur.id];
+  const s = S.cards[cur.id] || { r: 0, i: 0, e: 2.5, d: 0 };
+  if (g === 0) {
+    s.r = 0; s.i = 0; s.e = Math.max(1.3, s.e - 0.2); s.d = Date.now() + 10 * 60e3;
+    Q.splice(Math.min(3, Q.length), 0, cur); // see it again in this session
+  } else {
+    if (g === 1) { s.i = Math.max(1, Math.round(s.i * 1.2)); s.e = Math.max(1.3, s.e - 0.15); }
+    else if (g === 2) s.i = s.r === 0 ? 1 : s.r === 1 ? 3 : Math.round(s.i * s.e);
+    else { s.i = s.r === 0 ? 4 : Math.round(Math.max(s.i, 1) * s.e * 1.3); s.e += 0.15; }
+    s.r++; s.d = midnight() + s.i * DAY;
+  }
+  S.cards[cur.id] = s;
+  const L = todayLog(); if (isNew) L.new++; L.done++;
+  save(); next();
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window) || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "de-DE"; u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+// "die Kaution, -en (Pl.)" -> "die Kaution"; for VB cards read the forms + sentence
+const spoken = c => [c.de.replace(/,\s*-.*$/, "").replace(/\(.*?\)|\+ (Akk|Dat)\./g, ""), c.ex.replace(/·/g, ",").replace(/—/g, ".")].join(". ");
+
+// ---------- views ----------
+const views = { home, review, add, sprechen, plan, settings };
+function render() {
+  const [v, arg] = (location.hash.slice(1) || "home").split("/");
+  const name = views[v] ? v : "home";
+  document.body.classList.toggle("reviewing", name === "review");
+  views[name](decodeURIComponent(arg || ""));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + name));
+  window.scrollTo(0, 0);
+}
+
+function home() {
+  const days = Math.max(0, Math.ceil((new Date(S.settings.exam + "T08:00") - Date.now()) / DAY));
+  const all = stats("all"), L = todayLog();
+  const newLeft = Math.min(Math.max(0, S.settings.newPerDay - L.new), all.fresh);
+  main.innerHTML = `
+    <header class="page-head"><h1>B2 Trainer</h1><span class="label">Goethe-Zertifikat B2</span></header>
+    <section class="stats" aria-label="Tagesübersicht">
+      <article class="panel stat"><b class="num">${days}</b><span class="label">Tage bis zur Prüfung</span></article>
+      <article class="panel stat"><b class="num">${all.due}</b><span class="label">fällig</span></article>
+      <article class="panel stat"><b class="num">${L.done}</b><span class="label">heute gelernt</span></article>
+    </section>
+    <a class="btn primary block num" href="#review/all">Lernen · ${all.due} fällig · ${newLeft} neu</a>
+    <section aria-label="Stapel"><h2>Stapel</h2><ul class="decks">${DECKS.map(deckRow).join("")}</ul></section>`;
+}
+function deckRow(d) {
+  const s = stats(d.id), pct = s.total ? Math.round((s.total - s.fresh) / s.total * 100) : 0;
+  return `<li><a class="panel deck" href="#review/${d.id}">
+    <div class="deck-top"><span class="chip">${d.id}</span><h3>${esc(d.title)}</h3>${s.due ? `<span class="pill num">${s.due}</span>` : ""}</div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <span class="small muted num">${s.total - s.fresh}/${s.total} gesehen · ${s.fresh} neu</span></a></li>`;
+}
+
+function review(deckId) { qDeck = deckId || "all"; Q = buildQueue(qDeck); next(); }
+function next() {
+  cur = Q.shift(); shown = false;
+  if (!cur) {
+    document.body.classList.remove("reviewing");
+    main.innerHTML = `<section class="empty">
+      <div class="check">${icon("check")}</div>
+      <h1>Fertig für jetzt</h1>
+      <p class="muted">Keine fälligen Karten mehr in diesem Stapel.<br>Morgen geht's weiter.</p>
+      <a class="btn primary block" href="#home">Zur Übersicht</a></section>`;
+    return;
+  }
+  cur.face = S.settings.dir === "mix" ? (Math.random() < 0.5 ? "de" : "en") : S.settings.dir;
+  drawCard();
+}
+function drawCard() {
+  const de = cur.face === "de";
+  main.innerHTML = `<section class="review" style="gap:16px">
+    <header class="rv-head">
+      <a class="round" href="#home" aria-label="Lernen beenden">${icon("close")}</a>
+      <span class="small muted num">${esc(deckTitle(cur.deck))}${cur.own ? " · eigene" : ""} · noch ${Q.length + 1}</span>
+      <span class="spacer"></span>
+    </header>
+    <article class="panel card" id="card">
+      <div class="word ${de ? "" : "en"}">${esc(de ? cur.de : cur.en)}</div>
+      ${shown ? `<div class="answer">
+          <hr>
+          <div class="meaning ${de ? "" : "de"}">${esc(de ? cur.en : cur.de)}</div>
+          ${cur.ex ? `<p class="ex">${esc(cur.ex)}</p>` : ""}
+          <button class="round" id="say" aria-label="Vorlesen">${icon("volume")}</button>
+        </div>` : `<p class="small muted">Antwort laut sagen, dann aufdecken</p>`}
+    </article>
+    <footer class="controls">
+      ${shown
+        ? `<div class="grade" role="group" aria-label="Bewertung">${["Nochmal", "Schwer", "Gut", "Leicht"].map((t, g) => `<button class="g${g}" data-g="${g}">${t}</button>`).join("")}</div>`
+        : `<button class="btn primary block" id="show">Aufdecken</button>`}
+    </footer></section>`;
+  $("#show")?.addEventListener("click", reveal);
+  $("#card").addEventListener("click", e => { if (!shown && !e.target.closest("#say")) reveal(); });
+  $("#say")?.addEventListener("click", () => speak(spoken(cur)));
+  main.querySelectorAll(".grade button").forEach(b => b.addEventListener("click", () => grade(+b.dataset.g)));
+}
+function reveal() { shown = true; drawCard(); if (S.settings.autoSpeak) speak(spoken(cur)); }
+
+document.addEventListener("keydown", e => {
+  if (!location.hash.startsWith("#review") || !cur || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (!shown && (e.key === " " || e.key === "Enter")) { e.preventDefault(); reveal(); }
+  else if (shown && "1234".includes(e.key)) grade(+e.key - 1);
+});
+
+function add() {
+  main.innerHTML = `
+    <header class="page-head"><h1>Neues Wort</h1></header>
+    <p class="small muted" style="margin:-12px 0 0">Nur was du in der Lektion nicht kanntest (gelb/rot), max. ~10 pro Lektion. Immer mit Artikel, Plural, Präposition + Kasus.</p>
+    <form id="f" class="panel form">
+      <label>Stapel<select name="deck">${DECKS.map(d => `<option value="${d.id}" ${d.id === S.settings.lastDeck ? "selected" : ""}>${d.id} – ${esc(d.title)}</option>`).join("")}</select></label>
+      <label>Deutsch<input name="de" required autocomplete="off" placeholder="die Kaution, -en"></label>
+      <label>Bedeutung<input name="en" required autocomplete="off" placeholder="deposit"></label>
+      <label>Beispielsatz<textarea name="ex" rows="2" placeholder="Ich habe drei Monatsmieten Kaution bezahlt."></textarea></label>
+      <button class="btn primary block">Speichern</button>
+    </form>
+    <section><h2>Meine Wörter (${S.custom.length})</h2>
+    <ul class="list">${S.custom.slice().reverse().map(c => `<li class="panel"><span class="txt"><b>${esc(c.de)}</b> <span class="muted">– ${esc(c.en)}</span></span><span class="chip">${c.deck}</span><button class="icon-btn" data-del="${esc(c.id)}" aria-label="Löschen">${icon("trash")}</button></li>`).join("") || `<li class="small muted">Noch keine eigenen Wörter.</li>`}</ul></section>`;
+  $("#f").addEventListener("submit", e => {
+    e.preventDefault();
+    const f = new FormData(e.target), de = f.get("de").trim();
+    S.settings.lastDeck = f.get("deck");
+    S.custom.push({ id: "C" + Date.now(), deck: f.get("deck"), de, en: f.get("en").trim(), ex: f.get("ex").trim(), own: true });
+    save(); add(); toast("Gespeichert: " + de); $("input[name=de]").focus();
+  });
+  main.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+    if (!confirm("Wort löschen?")) return;
+    S.custom = S.custom.filter(c => c.id !== b.dataset.del); delete S.cards[b.dataset.del]; save(); add();
+  }));
+}
+
+function sprechen() {
+  main.innerHTML = `
+    <header class="page-head"><h1>Sprechen & Schreiben</h1></header>
+    <ol class="steps small">
+      <li>Claude-App → <b>Projekte</b> → neues Projekt „Goethe B2“.</li>
+      <li>Projekt-Anweisung unten kopieren und einfügen (einmalig).</li>
+      <li>Im Projekt neuen Chat starten, Befehl kopieren und senden.</li>
+      <li>Mit dem <b>Diktier-Mikrofon</b> antworten, nicht tippen. Timer: Vortrag 4 Min.</li>
+    </ol>
+    <section class="panel">
+      <div class="copyhead"><h2>Projekt-Anweisung</h2><button class="btn small" data-copy="master">${icon("copy")} Kopieren</button></div>
+      <pre class="prompt">${esc(MASTER)}</pre>
+    </section>
+    <section><h2>Befehle</h2>
+    ${TOPICS.map(t => `<details class="panel" ${t.deck === "Prüfung" ? "open" : ""}><summary><span class="chip">${t.deck === "Prüfung" ? "★" : t.deck}</span><h3>${esc(t.deck === "Prüfung" ? "Prüfungssimulation" : deckTitle(t.deck))}</h3><span class="chev">${icon("chevron")}</span></summary>
+      ${t.items.map(x => `<div class="line"><span>${esc(x)}</span><button class="btn small" data-copy="${esc(x)}" aria-label="Kopieren">${icon("copy")}</button></div>`).join("")}</details>`).join("")}
+    </section>`;
+  main.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); copy(b.dataset.copy === "master" ? MASTER : b.dataset.copy); }));
+}
+
+function plan() {
+  const t = today();
+  main.innerHTML = `<header class="page-head"><h1>Plan</h1><span class="label">bis ${fmt(S.settings.exam)}</span></header>
+    <section class="panel routine"><h2>Jeden Werktag (~90 Min.)</h2><ul>${WEEKDAY.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>
+    <section class="weeks" aria-label="Wochenplan">${PLAN.map((w, i) => {
+      const now = t >= w.from && t <= w.to, past = t > w.to;
+      return `<article class="panel week ${now ? "now" : ""} ${past ? "past" : ""}">
+        <div class="top"><span class="label num">${i ? "Woche " + i : "Start"} · ${fmt(w.from)} – ${fmt(w.to)}</span>${now ? `<span class="pill">diese Woche</span>` : ""}</div>
+        <h3>${esc(w.title)}</h3>
+        ${w.grammar ? `<p>Grammatik: ${esc(w.grammar)}</p>` : ""}
+        ${w.items ? `<ul>${w.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+        ${w.weekend ? `<p class="wk">Wochenende: ${esc(w.weekend)}</p>` : ""}</article>`;
+    }).join("")}</section>`;
+  $(".week.now")?.scrollIntoView({ block: "center" });
+}
+const fmt = iso => new Date(iso + "T12:00").toLocaleDateString("de-DE", { day: "numeric", month: "short" });
+
+function settings() {
+  const st = S.settings;
+  main.innerHTML = `<header class="page-head"><h1>Einstellungen</h1></header>
+    <form id="s" class="panel form">
+      <label>Prüfungsdatum<input type="date" name="exam" value="${st.exam}" required></label>
+      <label>Neue Karten pro Tag<input type="number" name="newPerDay" min="0" max="100" value="${st.newPerDay}"></label>
+      <label>Kartenseite vorne<select name="dir">
+        <option value="de" ${st.dir === "de" ? "selected" : ""}>Deutsch → Bedeutung (verstehen)</option>
+        <option value="en" ${st.dir === "en" ? "selected" : ""}>Bedeutung → Deutsch (sprechen/schreiben)</option>
+        <option value="mix" ${st.dir === "mix" ? "selected" : ""}>Gemischt</option></select></label>
+      <label class="toggle">Automatisch vorlesen<input type="checkbox" name="autoSpeak" ${st.autoSpeak ? "checked" : ""}></label>
+      <button class="btn primary block">Speichern</button>
+    </form>
+    <section class="panel"><h2>Backup</h2>
+      <p class="small muted" style="margin:0 0 12px">Fortschritt liegt nur auf diesem Gerät. Wöchentlich exportieren; für ein anderes Gerät dort importieren.</p>
+      <div class="row"><button class="btn" id="exp">Exportieren</button><label class="btn">Importieren<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+    </section>
+    <button class="btn text-danger" id="reset">Alles zurücksetzen</button>`;
+  $("#s").addEventListener("submit", e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    Object.assign(st, { exam: f.get("exam"), newPerDay: Math.max(0, +f.get("newPerDay") || 0), dir: f.get("dir"), autoSpeak: f.get("autoSpeak") === "on" });
+    save(); toast("Gespeichert");
+  });
+  $("#exp").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" }));
+    a.download = `b2-backup-${today()}.json`; a.click();
+  });
+  $("#imp").addEventListener("change", async e => {
+    try {
+      const s = JSON.parse(await e.target.files[0].text());
+      if (!s.cards || !s.settings) throw new Error("invalid");
+      if (!confirm("Fortschritt auf diesem Gerät durch das Backup ersetzen?")) return;
+      S = { ...defaults(), ...s, settings: { ...defaults().settings, ...s.settings } }; save(); toast("Importiert"); render();
+    } catch { toast("Keine gültige Backup-Datei"); }
+  });
+  $("#reset").addEventListener("click", () => {
+    if (confirm("Wirklich ALLES löschen (Fortschritt + eigene Wörter)?")) { S = defaults(); save(); location.hash = "#home"; render(); }
+  });
+}
+
+// ---------- helpers ----------
+function copy(text) {
+  const done = () => toast("Kopiert – jetzt in Claude einfügen");
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  function fallback() {
+    const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand("copy"); t.remove(); done();
+  }
+}
+let toastTimer;
+function toast(msg) {
+  let t = $("#toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 1800);
+}
+
+window.addEventListener("hashchange", render);
+render();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");

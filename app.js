@@ -42,6 +42,7 @@ const pad = n => String(n).padStart(2, "0");
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const midnight = () => new Date().setHours(0, 0, 0, 0);
 const todayLog = () => (S.log[today()] ||= { new: 0, done: 0 });
+const newLeftToday = () => Math.max(0, S.settings.newPerDay + (todayLog().extra || 0) - todayLog().new);
 const deckTitle = id => (DECKS.find(d => d.id === id) || {}).title || id;
 
 const OWN = "own"; // virtual subtopic for words added in the "Wort" tab
@@ -78,7 +79,7 @@ function buildQueue(deckId, sub) {
   const now = Date.now();
   const cards = allCards().filter(c => inScope(c, deckId, sub));
   const due = shuffle(cards.filter(c => S.cards[c.id] && S.cards[c.id].d <= now));
-  const left = Math.max(0, S.settings.newPerDay - todayLog().new);
+  const left = newLeftToday();
   // your own words (from the books) come before the starter cards
   const fresh = cards.filter(c => !S.cards[c.id]).sort((a, b) => (b.own ? 1 : 0) - (a.own ? 1 : 0)).slice(0, left);
   return due.concat(fresh);
@@ -127,7 +128,7 @@ const pct = s => s.total ? Math.round((s.total - s.fresh) / s.total * 100) : 0;
 function home() {
   const days = Math.max(0, Math.ceil((new Date(S.settings.exam + "T08:00") - Date.now()) / DAY));
   const all = stats("all"), L = todayLog();
-  const newLeft = Math.min(Math.max(0, S.settings.newPerDay - L.new), all.fresh);
+  const newLeft = Math.min(newLeftToday(), all.fresh);
   main.innerHTML = `
     <header class="page-head"><h1>B2 Trainer</h1><span class="label">Goethe-Zertifikat B2</span></header>
     <section class="stats" aria-label="Tagesübersicht">
@@ -174,18 +175,33 @@ function deck(deckId) {
   }));
 }
 
+// Explain why the session ended: daily new-card limit, nothing due yet, or topic finished
+function doneScreen() {
+  document.body.classList.remove("reviewing");
+  const scope = allCards().filter(c => inScope(c, qDeck, qSub));
+  const fresh = scope.filter(c => !S.cards[c.id]).length, L = todayLog();
+  const nextDue = Math.min(...scope.map(c => S.cards[c.id]?.d).filter(Boolean));
+  const when = !isFinite(nextDue) ? "" : nextDue < midnight() + DAY
+    ? "heute um " + new Date(nextDue).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+    : new Date(nextDue).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "short" });
+  const limit = fresh > 0 && newLeftToday() === 0;
+  const back = qDeck === "all" ? ["#home", "Zur Übersicht"] : ["#deck/" + qDeck, "Zurück zum Thema"];
+  main.innerHTML = `<section class="empty">
+    <div class="check">${icon("check")}</div>
+    <h1>${limit ? "Tageslimit erreicht" : "Fertig für jetzt"}</h1>
+    <p class="muted">${limit
+      ? `Du hast heute <b>${L.new} neue Karten</b> gelernt (Limit ${S.settings.newPerDay + (L.extra || 0)}). Hier warten noch ${fresh} neue Karten.`
+      : fresh ? "" : "Alle Karten in diesem Stapel sind gelernt."}
+      ${when ? `<br>Nächste Wiederholung: <b>${when}</b>.` : ""}</p>
+    ${limit ? `<button class="btn primary block" id="more">10 weitere neue Karten</button>` : ""}
+    <a class="btn ${limit ? "" : "primary "}block" href="${back[0]}">${back[1]}</a></section>`;
+  $("#more")?.addEventListener("click", () => { L.extra = (L.extra || 0) + 10; save(); review(qDeck, qSub); });
+}
+
 function review(deckId, sub) { qDeck = deckId || "all"; qSub = sub || ""; Q = buildQueue(qDeck, qSub); next(); }
 function next() {
   cur = Q.shift(); shown = false;
-  if (!cur) {
-    document.body.classList.remove("reviewing");
-    main.innerHTML = `<section class="empty">
-      <div class="check">${icon("check")}</div>
-      <h1>Fertig für jetzt</h1>
-      <p class="muted">Keine fälligen Karten mehr in diesem Stapel.<br>Morgen geht's weiter.</p>
-      <a class="btn primary block" href="${qDeck === "all" ? "#home" : "#deck/" + qDeck}">Zurück zum Thema</a></section>`;
-    return;
-  }
+  if (!cur) { doneScreen(); return; }
   const dir = dirFor(cur.deck);
   cur.face = dir === "mix" ? (Math.random() < 0.5 ? "de" : "en") : dir;
   drawCard();

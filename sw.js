@@ -1,5 +1,5 @@
 // Network first (so updates arrive), cache as offline fallback.
-const CACHE = "b2-trainer-v5";
+const CACHE = "b2-trainer-v6";
 const FILES = ["./", "index.html", "styles.css", "app.js", "data.js", "manifest.webmanifest", "icon.svg", "fonts/inter.woff2", "fonts/source-serif-4.woff2", "fonts/source-serif-4-italic.woff2"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

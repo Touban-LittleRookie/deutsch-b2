@@ -18,6 +18,7 @@ const ICONS = {
   copy: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
   check: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
   chevron: "M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z",
+  back: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
 };
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
@@ -39,17 +40,21 @@ const midnight = () => new Date().setHours(0, 0, 0, 0);
 const todayLog = () => (S.log[today()] ||= { new: 0, done: 0 });
 const deckTitle = id => (DECKS.find(d => d.id === id) || {}).title || id;
 
+const OWN = "own"; // virtual subtopic for words added in the "Wort" tab
 function allCards() {
   const out = [];
-  DECKS.forEach(d => d.cards.forEach(c => out.push({ id: d.id + ":" + c[0], deck: d.id, de: c[0], en: c[1], ex: c[2] || "" })));
-  return out.concat(S.custom);
+  DECKS.forEach(d => d.subs.forEach((s, si) => s.cards.forEach(c =>
+    out.push({ id: d.id + ":" + c[0], deck: d.id, sub: String(si), de: c[0], en: c[1], ex: c[2] || "" }))));
+  return out.concat(S.custom.map(c => ({ ...c, sub: OWN })));
 }
+const subTitle = (deckId, sub) => sub === OWN ? "Meine Wörter" : ((DECKS.find(d => d.id === deckId) || {}).subs || [])[sub]?.t || "";
+const inScope = (c, deckId, sub) => (deckId === "all" || c.deck === deckId) && (sub == null || sub === "" || c.sub === sub);
 
-function stats(deckId) {
+function stats(deckId, sub) {
   const now = Date.now();
   let due = 0, fresh = 0, total = 0;
   allCards().forEach(c => {
-    if (deckId !== "all" && c.deck !== deckId) return;
+    if (!inScope(c, deckId, sub)) return;
     total++;
     const s = S.cards[c.id];
     if (!s) fresh++; else if (s.d <= now) due++;
@@ -63,11 +68,11 @@ function shuffle(a) {
 }
 
 // ---------- spaced repetition (simplified SM-2) ----------
-let Q = [], cur = null, shown = false, qDeck = "all";
+let Q = [], cur = null, shown = false, qDeck = "all", qSub = "";
 
-function buildQueue(deckId) {
+function buildQueue(deckId, sub) {
   const now = Date.now();
-  const cards = allCards().filter(c => deckId === "all" || c.deck === deckId);
+  const cards = allCards().filter(c => inScope(c, deckId, sub));
   const due = shuffle(cards.filter(c => S.cards[c.id] && S.cards[c.id].d <= now));
   const left = Math.max(0, S.settings.newPerDay - todayLog().new);
   // your own words (from the books) come before the starter cards
@@ -103,15 +108,17 @@ function speak(text) {
 const spoken = c => [c.de.replace(/,\s*-.*$/, "").replace(/\(.*?\)|\+ (Akk|Dat)\./g, ""), c.ex.replace(/·/g, ",").replace(/—/g, ".")].join(". ");
 
 // ---------- views ----------
-const views = { home, review, add, sprechen, plan, settings };
+const views = { home, deck, review, add, sprechen, plan, settings };
 function render() {
-  const [v, arg] = (location.hash.slice(1) || "home").split("/");
+  const [v, a = "", b = ""] = (location.hash.slice(1) || "home").split("/").map(decodeURIComponent);
   const name = views[v] ? v : "home";
   document.body.classList.toggle("reviewing", name === "review");
-  views[name](decodeURIComponent(arg || ""));
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + name));
+  views[name](a, b);
+  const tab = name === "deck" || name === "review" ? "home" : name;
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + tab));
   window.scrollTo(0, 0);
 }
+const pct = s => s.total ? Math.round((s.total - s.fresh) / s.total * 100) : 0;
 
 function home() {
   const days = Math.max(0, Math.ceil((new Date(S.settings.exam + "T08:00") - Date.now()) / DAY));
@@ -128,14 +135,34 @@ function home() {
     <section aria-label="Stapel"><h2>Stapel</h2><ul class="decks">${DECKS.map(deckRow).join("")}</ul></section>`;
 }
 function deckRow(d) {
-  const s = stats(d.id), pct = s.total ? Math.round((s.total - s.fresh) / s.total * 100) : 0;
-  return `<li><a class="panel deck" href="#review/${d.id}">
+  const s = stats(d.id), n = d.subs.length + (S.custom.some(c => c.deck === d.id) ? 1 : 0);
+  return `<li><a class="panel deck" href="#deck/${d.id}">
     <div class="deck-top"><span class="chip">${d.id}</span><h3>${esc(d.title)}</h3>${s.due ? `<span class="pill num">${s.due}</span>` : ""}</div>
-    <div class="bar"><i style="width:${pct}%"></i></div>
-    <span class="small muted num">${s.total - s.fresh}/${s.total} gesehen · ${s.fresh} neu</span></a></li>`;
+    <div class="bar"><i style="width:${pct(s)}%"></i></div>
+    <span class="small muted num">${n} Themen · ${s.total - s.fresh}/${s.total} gesehen</span></a></li>`;
 }
 
-function review(deckId) { qDeck = deckId || "all"; Q = buildQueue(qDeck); next(); }
+// Grand topic: list of subtopics, each studied on its own
+function deck(deckId) {
+  const d = DECKS.find(x => x.id === deckId);
+  if (!d) { location.hash = "#home"; return; }
+  const s = stats(d.id);
+  const subs = d.subs.map((x, i) => [String(i), x.t]);
+  if (S.custom.some(c => c.deck === d.id)) subs.push([OWN, subTitle(d.id, OWN)]);
+  main.innerHTML = `
+    <header class="rv-head"><a class="round" href="#home" aria-label="Zurück">${icon("back")}</a><span class="chip">${d.id}</span><span class="spacer"></span></header>
+    <header class="page-head"><h1>${esc(d.title)}</h1></header>
+    <div class="bar"><i style="width:${pct(s)}%"></i></div>
+    <a class="btn primary block num" href="#review/${d.id}">Alle Themen lernen · ${s.due} fällig</a>
+    <section aria-label="Themen"><h2>Themen</h2><ul class="decks">${subs.map(([si, t]) => {
+      const x = stats(d.id, si);
+      return `<li><a class="panel deck sub" href="#review/${d.id}/${si}">
+        <div class="deck-top"><h3>${esc(t)}</h3>${x.due ? `<span class="pill num">${x.due}</span>` : ""}<span class="small muted num">${x.total - x.fresh}/${x.total}</span></div>
+        <div class="bar"><i style="width:${pct(x)}%"></i></div></a></li>`;
+    }).join("")}</ul></section>`;
+}
+
+function review(deckId, sub) { qDeck = deckId || "all"; qSub = sub || ""; Q = buildQueue(qDeck, qSub); next(); }
 function next() {
   cur = Q.shift(); shown = false;
   if (!cur) {
@@ -144,7 +171,7 @@ function next() {
       <div class="check">${icon("check")}</div>
       <h1>Fertig für jetzt</h1>
       <p class="muted">Keine fälligen Karten mehr in diesem Stapel.<br>Morgen geht's weiter.</p>
-      <a class="btn primary block" href="#home">Zur Übersicht</a></section>`;
+      <a class="btn primary block" href="${qDeck === "all" ? "#home" : "#deck/" + qDeck}">Zurück zum Thema</a></section>`;
     return;
   }
   cur.face = S.settings.dir === "mix" ? (Math.random() < 0.5 ? "de" : "en") : S.settings.dir;
@@ -154,8 +181,8 @@ function drawCard() {
   const de = cur.face === "de";
   main.innerHTML = `<section class="review" style="gap:16px">
     <header class="rv-head">
-      <a class="round" href="#home" aria-label="Lernen beenden">${icon("close")}</a>
-      <span class="small muted num">${esc(deckTitle(cur.deck))}${cur.own ? " · eigene" : ""} · noch ${Q.length + 1}</span>
+      <a class="round" href="${qDeck === "all" ? "#home" : "#deck/" + qDeck}" aria-label="Lernen beenden">${icon("close")}</a>
+      <span class="small muted num">${esc(deckTitle(cur.deck))} · ${esc(subTitle(cur.deck, cur.sub))} · noch ${Q.length + 1}</span>
       <span class="spacer"></span>
     </header>
     <article class="panel card" id="card">

@@ -63,6 +63,7 @@ section { display: flex; flex-direction: column; }
 .deck { display: flex; flex-direction: column; gap: 8px; }
 .deck-top { display: flex; align-items: center; gap: 8px; }
 .deck-top h3 { flex: 1; }
+.deck.sub { gap: 10px; padding: 14px 16px; }
 .bar { height: 6px; background: var(--high); border-radius: 99px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 

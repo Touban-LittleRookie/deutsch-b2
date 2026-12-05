@@ -12,18 +12,19 @@ Pass: **60% in each module**. Modules can be passed separately; a failed module 
 
 ## 1. Running the app
 
-**On your PC:** double-click `index.html`. That's all. Progress is saved in the browser (use Chrome or Edge, always the same one).
+App link: **https://touban-littlerookie.github.io/deutsch-b2/**
 
-**On your phone (recommended as main device):** the app must be online once. Easiest free option is GitHub Pages:
-1. Create a GitHub repo `deutsch-b2` (public) and upload all files in this folder.
-2. Repo → Settings → Pages → Source: *Deploy from a branch* → `main` / root → Save.
-3. After ~1 min open `https://<your-username>.github.io/deutsch-b2/` on your phone.
-4. Android Chrome: menu ⋮ → **Add to Home screen / Install app**. iPhone Safari: Share → **Add to Home Screen**.
+**Phone (main device):** open the link once in Chrome (Android) or Safari (iPhone), then install it:
+- Android Chrome: menu ⋮ → **Add to Home screen / Install app**
+- iPhone Safari: Share → **Add to Home Screen**
+
 It then opens like an app and works offline.
 
-Progress lives on each device separately. Pick the phone as your main device. To move progress: **Mehr → Exportieren** on one device, **Importieren** on the other. Export once a week as a backup anyway.
+**PC:** open the same link in Chrome/Edge (Edge: ⋯ → Apps → Install). Without internet: double-click `index.html` in this folder (works too, but it keeps its own separate progress).
 
-**Updating the cards:** edit `data.js`, upload it again. Existing progress is kept (cards are matched by their German text, so don't change the German side of a card you've already learned).
+Progress lives on each device separately. Learn on the phone. To move progress: **Mehr → Exportieren** on one device, **Importieren** on the other. Export once a week as a backup anyway.
+
+**Updating the cards:** edit `data.js`, then `git commit -am "cards" && git push` in this folder. Phones get the update the next time the app opens with internet. Progress is kept: cards are matched by their German text, so don't change the German side of a card you've already learned.
 
 ## 2. Where the vocabulary comes from
 

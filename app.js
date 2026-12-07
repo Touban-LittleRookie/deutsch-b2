@@ -83,20 +83,23 @@ function shuffle(a) {
 }
 
 // ---------- spaced repetition (simplified SM-2) ----------
-let Q = [], cur = null, shown = false, qDeck = "all", qSub = "", practice = false;
+let Q = [], cur = null, shown = false, qDeck = "all", qSub = "";
 
 function buildQueue(deckId, sub) {
   const now = Date.now();
   const cards = allCards().filter(c => inScope(c, deckId, sub));
   const due = shuffle(cards.filter(c => S.cards[c.id] && S.cards[c.id].d <= now));
-  const left = newLeftToday();
+  // daily new-card limit only for the mixed "Lernen" button on the start page; a chosen topic is never limited
+  const left = deckId === "all" ? newLeftToday() : Infinity;
   // your own words (from the books) come before the starter cards
   const fresh = cards.filter(c => !S.cards[c.id]).sort((a, b) => (b.own ? 1 : 0) - (a.own ? 1 : 0)).slice(0, left);
-  return due.concat(fresh);
+  const q = due.concat(fresh);
+  // everything learned and nothing due yet: a chosen topic still opens, with its cards soonest-due first
+  if (!q.length && deckId !== "all") return cards.slice().sort((a, b) => S.cards[a.id].d - S.cards[b.id].d);
+  return q;
 }
 
 function grade(g) {
-  if (practice) { if (g === 0) Q.splice(Math.min(3, Q.length), 0, cur); next(); return; }
   const isNew = !S.cards[cur.id];
   const s = S.cards[cur.id] || { r: 0, i: 0, e: 2.5, d: 0 };
   if (g === 0) {
@@ -124,13 +127,13 @@ function speak(text) {
 const spoken = c => [c.de.replace(/,\s*-.*$/, "").replace(/\(.*?\)|\+ (Akk|Dat)\./g, ""), c.ex.replace(/·/g, ",").replace(/—/g, ".")].join(". ");
 
 // ---------- views ----------
-const views = { home, deck, review, practise, add, sprechen, plan, settings };
+const views = { home, deck, review, add, sprechen, plan, settings };
 function render() {
   const [v, a = "", b = ""] = (location.hash.slice(1) || "home").split("/").map(decodeURIComponent);
   const name = views[v] ? v : "home";
-  document.body.classList.toggle("reviewing", name === "review" || name === "practise");
+  document.body.classList.toggle("reviewing", name === "review");
   views[name](a, b);
-  const tab = ["deck", "review", "practise"].includes(name) ? "home" : name;
+  const tab = ["deck", "review"].includes(name) ? "home" : name;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + tab));
   window.scrollTo(0, 0);
 }
@@ -160,7 +163,7 @@ function deckRow(d) {
 
 const LEVELS = ["A1", "A2", "B1", "B2", "Eigene"];
 const LEVEL_NAMES = { A1: "Menschen · Grundlagen", A2: "Begegnungen A2", B1: "Begegnungen B1", B2: "Erkundungen B2", Eigene: "Meine Wörter" };
-// Grand topic: subtopics grouped by level (A1 → B2), each studied or practised on its own
+// Grand topic: subtopics grouped by level (A1 → B2), each learned on its own
 function deck(deckId) {
   const d = DECKS.find(x => x.id === deckId);
   if (!d) { location.hash = "#home"; return; }
@@ -182,8 +185,7 @@ function deck(deckId) {
         const x = stats(d.id, si), src = si === OWN ? "" : d.subs[si].src;
         return `<li class="sub-row"><a class="panel deck sub" href="#review/${d.id}/${si}">
           <div class="deck-top"><h3>${esc(t)}</h3>${x.due ? `<span class="pill num">${x.due}</span>` : ""}<span class="small muted num">${x.total - x.fresh}/${x.total}</span></div>
-          <div class="bar"><i style="width:${pct(x)}%"></i></div></a>
-          <a class="practise" href="#practise/${d.id}/${si}" aria-label="${esc(t)} üben">Üben</a></li>`;
+          <div class="bar"><i style="width:${pct(x)}%"></i></div></a></li>`;
       }).join("")}</ul></section>`;
     }).join("")}`;
   main.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
@@ -193,47 +195,20 @@ function deck(deckId) {
   }));
 }
 
-// Explain why the session ended: daily new-card limit, nothing due yet, or topic finished
+// End of a session: back to the topic (a topic can be opened again at any time)
 function doneScreen() {
   document.body.classList.remove("reviewing");
   const back = qDeck === "all" ? ["#home", "Zur Übersicht"] : ["#deck/" + qDeck, "Zurück zum Thema"];
-  const practiseHref = qDeck === "all" ? "" : `#practise/${qDeck}${qSub ? "/" + qSub : ""}`;
-  if (practice) {
-    main.innerHTML = `<section class="empty"><div class="check">${icon("check")}</div><h1>Runde fertig</h1>
-      <p class="muted">Üben ändert deinen Wiederholungsplan nicht.</p>
-      <button class="btn primary block" id="again">Noch eine Runde</button>
-      <a class="btn block" href="${back[0]}">${back[1]}</a></section>`;
-    $("#again").addEventListener("click", () => practise(qDeck, qSub));
-    return;
-  }
-  const scope = allCards().filter(c => inScope(c, qDeck, qSub));
-  const fresh = scope.filter(c => !S.cards[c.id]).length, L = todayLog();
-  const nextDue = Math.min(...scope.map(c => S.cards[c.id]?.d).filter(Boolean));
-  const when = !isFinite(nextDue) ? "" : nextDue < midnight() + DAY
-    ? "heute um " + new Date(nextDue).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
-    : new Date(nextDue).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "short" });
-  const limit = fresh > 0 && newLeftToday() === 0;
+  const hint = qDeck === "all" && allCards().some(c => !S.cards[c.id])
+    ? `<p class="muted">Für mehr neue Karten öffne einfach ein Thema.</p>` : "";
   main.innerHTML = `<section class="empty">
     <div class="check">${icon("check")}</div>
-    <h1>${limit ? "Tageslimit erreicht" : "Fertig für jetzt"}</h1>
-    <p class="muted">${limit
-      ? `Du hast heute <b>${L.new} neue Karten</b> gelernt (Limit ${S.settings.newPerDay + (L.extra || 0)}). Hier warten noch ${fresh} neue Karten.`
-      : fresh ? "" : "Alle Karten in diesem Stapel sind gelernt."}
-      ${when ? `<br>Nächste Wiederholung: <b>${when}</b>.` : ""}</p>
-    ${limit ? `<button class="btn primary block" id="more">10 weitere neue Karten</button>` : ""}
-    ${practiseHref ? `<a class="btn ${limit ? "" : "primary "}block" href="${practiseHref}">Trotzdem üben</a>` : ""}
-    <a class="btn block" href="${back[0]}">${back[1]}</a></section>`;
-  $("#more")?.addEventListener("click", () => { L.extra = (L.extra || 0) + 10; save(); review(qDeck, qSub); });
+    <h1>Geschafft</h1>
+    <p class="muted">Heute gelernt: <b>${todayLog().done}</b> Karten.</p>${hint}
+    <a class="btn primary block" href="${back[0]}">${back[1]}</a></section>`;
 }
 
-function review(deckId, sub) { practice = false; qDeck = deckId || "all"; qSub = sub || ""; Q = buildQueue(qDeck, qSub); next(); }
-// Practise a subtopic again at any time (all cards you've seen there; all cards if none seen yet). Doesn't change the schedule.
-function practise(deckId, sub) {
-  practice = true; qDeck = deckId; qSub = sub || "";
-  const scope = allCards().filter(c => inScope(c, qDeck, qSub));
-  const seen = scope.filter(c => S.cards[c.id]);
-  Q = shuffle((seen.length ? seen : scope).slice()); next();
-}
+function review(deckId, sub) { qDeck = deckId || "all"; qSub = sub || ""; Q = buildQueue(qDeck, qSub); next(); }
 function next() {
   cur = Q.shift(); shown = false;
   if (!cur) { doneScreen(); return; }
@@ -246,7 +221,7 @@ function drawCard() {
   main.innerHTML = `<section class="review" style="gap:16px">
     <header class="rv-head">
       <a class="round" href="${qDeck === "all" ? "#home" : "#deck/" + qDeck}" aria-label="Lernen beenden">${icon("close")}</a>
-      <span class="small muted num">${practice ? "Üben · " : ""}${esc(deckTitle(cur.deck))} · ${esc(subTitle(cur.deck, cur.sub))} · noch ${Q.length + 1}</span>
+      <span class="small muted num">${esc(deckTitle(cur.deck))} · ${esc(subTitle(cur.deck, cur.sub))} · noch ${Q.length + 1}</span>
       <span class="spacer"></span>
     </header>
     <article class="panel card" id="card">
@@ -344,7 +319,7 @@ function settings() {
   main.innerHTML = `<header class="page-head"><h1>Einstellungen</h1></header>
     <form id="s" class="panel form">
       <label>Prüfungsdatum<input type="date" name="exam" value="${st.exam}" required></label>
-      <label>Neue Karten pro Tag<input type="number" name="newPerDay" min="0" max="100" value="${st.newPerDay}"></label>
+      <label>Neue Karten pro Tag (Start-Button)<input type="number" name="newPerDay" min="0" max="100" value="${st.newPerDay}"></label>
       <label>Kartenseite vorne (Standard)<select name="dir">
         <option value="de" ${st.dir === "de" ? "selected" : ""}>Deutsch → Bedeutung (verstehen)</option>
         <option value="en" ${st.dir === "en" ? "selected" : ""}>Bedeutung → Deutsch (sprechen/schreiben)</option>

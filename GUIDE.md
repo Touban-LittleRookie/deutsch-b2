@@ -28,8 +28,8 @@ Progress lives on each device separately. Learn on the phone. To move progress: 
 
 ## 2. Where the vocabulary comes from
 
-1. **Built-in decks (2,135 cards):** 11 grand topics = **Erkundungen B2 Kapitel K1–K8**, plus *Unregelmäßige Verben*, *Verben mit Präpositionen* and *Redemittel (Prüfung)*. Inside each Kapitel the subtopics run **by level**, from what you must already know up to B2:
-   - **A1 · Menschen** – your Menschen summary notes (Lektionen mapped to the Erkundungen topic)
+1. **Built-in decks (2,195 cards):** 11 grand topics = **Erkundungen B2 Kapitel K1–K8**, plus *Unregelmäßige Verben*, *Verben mit Präpositionen* and *Redemittel (Prüfung)*. Inside each Kapitel the subtopics run **by level**, from what you must already know up to B2:
+   - **A1 · Menschen** – your Menschen summary notes, Lektionen 1–24 (mapped to the Erkundungen topic)
    - **A2 · Begegnungen A2** – your Kapitel notes (Wortschatz, Redemittel) + the book's Rückblick pages
    - **B1 · Begegnungen B1** – your B1 Kapitel notes + the book's Wichtige Redemittel
    - **B2 · Erkundungen B2** – the Rückblick subtopics of each Kapitel
@@ -37,7 +37,7 @@ Progress lives on each device separately. Learn on the phone. To move progress: 
 
    **How to use it:** in the week of a Kapitel, open the topic and go top to bottom: close the A1/A2 gaps fast, then B1, then B2. Keep *Redemittel* and the two verb decks running all the time.
 
-   **Üben:** every subtopic has an *Üben* button. It runs all cards of that subtopic again at any time (e.g. the evening before a Sprechen practice) without changing your review schedule.
+   **Learning a topic:** tap any subtopic to learn it, at any time. There's no daily limit inside a topic, and a finished subtopic simply opens again with its cards. The daily *Neue Karten pro Tag* setting only applies to the mixed **Lernen** button on the start page.
 
 2. **Your own words from the books (most important):** while doing a Hören und Sprechen / Erkundungen / Lesen unit, mark words you didn't know (yellow/red). After the unit add **max. ~10** to the app (**Wort** tab), always with article, plural, and preposition + case, plus a sentence from the book. Your own words are shown before the starter cards.
 

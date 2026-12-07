@@ -28,14 +28,17 @@ Progress lives on each device separately. Learn on the phone. To move progress: 
 
 ## 2. Where the vocabulary comes from
 
-1. **Built-in decks (1,351 cards in 12 grand topics, 100 subtopics):** organised like the **Rückblick / Wichtige Redemittel** pages of your books:
-   - **K1–K8** follow Erkundungen B2. Each Kapitel has *Basiswortschatz* plus its Rückblick subtopics (e.g. K4: Am Telefon, Termine, Besprechungen, Studium …), with the matching Begegnungen B1 Redemittel merged in.
-   - **A2 Grundlagen**: the 8 Rückblick pages of Begegnungen A2, to rebuild the basics you feel you've forgotten.
-   - **Unregelmäßige Verben**: Perfekt mit sein, Starke Verben A2, Regelmäßige Verben A2 (with their typical objects: ein Formular ausfüllen, Geld einzahlen …), Starke Verben B1/B2, Modalverben, Reflexive Verben.
-   - **Verben mit Präpositionen**: grouped by preposition + case (an + Dativ, auf + Akkusativ …).
-   - **Redemittel (Prüfung)**: Erkundungen' Anhang. Meinung äußern, Zustimmen, Widersprechen, Grafik beschreiben, Beschwerde, Vortrag, Forumsbeitrag …
+1. **Built-in decks (2,135 cards):** 11 grand topics = **Erkundungen B2 Kapitel K1–K8**, plus *Unregelmäßige Verben*, *Verben mit Präpositionen* and *Redemittel (Prüfung)*. Inside each Kapitel the subtopics run **by level**, from what you must already know up to B2:
+   - **A1 · Menschen** – your Menschen summary notes (Lektionen mapped to the Erkundungen topic)
+   - **A2 · Begegnungen A2** – your Kapitel notes (Wortschatz, Redemittel) + the book's Rückblick pages
+   - **B1 · Begegnungen B1** – your B1 Kapitel notes + the book's Wichtige Redemittel
+   - **B2 · Erkundungen B2** – the Rückblick subtopics of each Kapitel
+   - **Basiswortschatz (Zusatz)** – extra B2 topic words written for this app, not from your books; do these last
 
-   **How to use it:** in the week of a Kapitel, open that topic and learn its subtopics one by one alongside the book. Keep *Redemittel* and the two verb decks running all the time, one subtopic every few days.
+   **How to use it:** in the week of a Kapitel, open the topic and go top to bottom: close the A1/A2 gaps fast, then B1, then B2. Keep *Redemittel* and the two verb decks running all the time.
+
+   **Üben:** every subtopic has an *Üben* button. It runs all cards of that subtopic again at any time (e.g. the evening before a Sprechen practice) without changing your review schedule.
+
 2. **Your own words from the books (most important):** while doing a Hören und Sprechen / Erkundungen / Lesen unit, mark words you didn't know (yellow/red). After the unit add **max. ~10** to the app (**Wort** tab), always with article, plural, and preposition + case, plus a sentence from the book. Your own words are shown before the starter cards.
 
 Don't add words you understood easily. The goal is the words you *missed*, not the whole book.

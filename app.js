@@ -32,9 +32,19 @@ let S = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s) return { ...defaults(), ...s, settings: { ...defaults().settings, ...s.settings } };
+    if (s) return migrate({ ...defaults(), ...s, settings: { ...defaults().settings, ...s.settings } });
   } catch (e) { /* corrupted storage: start fresh */ }
   return defaults();
+}
+// Cards that moved to another topic keep their progress; own words of a removed topic go to K1
+function migrate(s) {
+  Object.entries(typeof MOVED === "object" ? MOVED : {}).forEach(([to, from]) => {
+    if (s.cards[from] && !s.cards[to]) { s.cards[to] = s.cards[from]; delete s.cards[from]; }
+  });
+  const ids = new Set(DECKS.map(d => d.id));
+  s.custom.forEach(c => { if (!ids.has(c.deck)) c.deck = "K1"; });
+  if (!ids.has(s.settings.lastDeck)) s.settings.lastDeck = "K1";
+  return s;
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 
@@ -73,7 +83,7 @@ function shuffle(a) {
 }
 
 // ---------- spaced repetition (simplified SM-2) ----------
-let Q = [], cur = null, shown = false, qDeck = "all", qSub = "";
+let Q = [], cur = null, shown = false, qDeck = "all", qSub = "", practice = false;
 
 function buildQueue(deckId, sub) {
   const now = Date.now();
@@ -86,6 +96,7 @@ function buildQueue(deckId, sub) {
 }
 
 function grade(g) {
+  if (practice) { if (g === 0) Q.splice(Math.min(3, Q.length), 0, cur); next(); return; }
   const isNew = !S.cards[cur.id];
   const s = S.cards[cur.id] || { r: 0, i: 0, e: 2.5, d: 0 };
   if (g === 0) {
@@ -113,13 +124,13 @@ function speak(text) {
 const spoken = c => [c.de.replace(/,\s*-.*$/, "").replace(/\(.*?\)|\+ (Akk|Dat)\./g, ""), c.ex.replace(/·/g, ",").replace(/—/g, ".")].join(". ");
 
 // ---------- views ----------
-const views = { home, deck, review, add, sprechen, plan, settings };
+const views = { home, deck, review, practise, add, sprechen, plan, settings };
 function render() {
   const [v, a = "", b = ""] = (location.hash.slice(1) || "home").split("/").map(decodeURIComponent);
   const name = views[v] ? v : "home";
-  document.body.classList.toggle("reviewing", name === "review");
+  document.body.classList.toggle("reviewing", name === "review" || name === "practise");
   views[name](a, b);
-  const tab = name === "deck" || name === "review" ? "home" : name;
+  const tab = ["deck", "review", "practise"].includes(name) ? "home" : name;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + tab));
   window.scrollTo(0, 0);
 }
@@ -147,7 +158,9 @@ function deckRow(d) {
     <span class="small muted num">${n} Themen · ${s.total - s.fresh}/${s.total} gesehen</span></a></li>`;
 }
 
-// Grand topic: list of subtopics, each studied on its own
+const LEVELS = ["A1", "A2", "B1", "B2", "Eigene"];
+const LEVEL_NAMES = { A1: "Menschen · Grundlagen", A2: "Begegnungen A2", B1: "Begegnungen B1", B2: "Erkundungen B2", Eigene: "Meine Wörter" };
+// Grand topic: subtopics grouped by level (A1 → B2), each studied or practised on its own
 function deck(deckId) {
   const d = DECKS.find(x => x.id === deckId);
   if (!d) { location.hash = "#home"; return; }
@@ -162,12 +175,17 @@ function deck(deckId) {
     <div class="seg" role="radiogroup" aria-label="Kartenseite vorne">
       <span class="label">Vorne:</span>${DIRS.map(([v, t]) => `<button role="radio" aria-checked="${dirFor(d.id) === v}" data-dir="${v}">${{ de: "Deutsch", en: "Englisch", mix: "Gemischt" }[v]}</button>`).join("")}
     </div>
-    <section aria-label="Themen"><h2>Themen</h2><ul class="decks">${subs.map(([si, t]) => {
-      const x = stats(d.id, si);
-      return `<li><a class="panel deck sub" href="#review/${d.id}/${si}">
-        <div class="deck-top"><h3>${esc(t)}</h3>${x.due ? `<span class="pill num">${x.due}</span>` : ""}<span class="small muted num">${x.total - x.fresh}/${x.total}</span></div>
-        <div class="bar"><i style="width:${pct(x)}%"></i></div></a></li>`;
-    }).join("")}</ul></section>`;
+    ${LEVELS.map(lv => {
+      const rows = subs.filter(([si]) => (si === OWN ? "Eigene" : d.subs[si].lv) === lv);
+      if (!rows.length) return "";
+      return `<section aria-label="${lv}"><h2><span class="lv lv-${lv}">${lv}</span> ${LEVEL_NAMES[lv]}</h2><ul class="decks">${rows.map(([si, t]) => {
+        const x = stats(d.id, si), src = si === OWN ? "" : d.subs[si].src;
+        return `<li class="sub-row"><a class="panel deck sub" href="#review/${d.id}/${si}">
+          <div class="deck-top"><h3>${esc(t)}</h3>${x.due ? `<span class="pill num">${x.due}</span>` : ""}<span class="small muted num">${x.total - x.fresh}/${x.total}</span></div>
+          <div class="bar"><i style="width:${pct(x)}%"></i></div></a>
+          <a class="practise" href="#practise/${d.id}/${si}" aria-label="${esc(t)} üben">Üben</a></li>`;
+      }).join("")}</ul></section>`;
+    }).join("")}`;
   main.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
     S.settings.dirByDeck = { ...S.settings.dirByDeck, [d.id]: b.dataset.dir }; save();
     main.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-checked", x === b));
@@ -178,6 +196,16 @@ function deck(deckId) {
 // Explain why the session ended: daily new-card limit, nothing due yet, or topic finished
 function doneScreen() {
   document.body.classList.remove("reviewing");
+  const back = qDeck === "all" ? ["#home", "Zur Übersicht"] : ["#deck/" + qDeck, "Zurück zum Thema"];
+  const practiseHref = qDeck === "all" ? "" : `#practise/${qDeck}${qSub ? "/" + qSub : ""}`;
+  if (practice) {
+    main.innerHTML = `<section class="empty"><div class="check">${icon("check")}</div><h1>Runde fertig</h1>
+      <p class="muted">Üben ändert deinen Wiederholungsplan nicht.</p>
+      <button class="btn primary block" id="again">Noch eine Runde</button>
+      <a class="btn block" href="${back[0]}">${back[1]}</a></section>`;
+    $("#again").addEventListener("click", () => practise(qDeck, qSub));
+    return;
+  }
   const scope = allCards().filter(c => inScope(c, qDeck, qSub));
   const fresh = scope.filter(c => !S.cards[c.id]).length, L = todayLog();
   const nextDue = Math.min(...scope.map(c => S.cards[c.id]?.d).filter(Boolean));
@@ -185,7 +213,6 @@ function doneScreen() {
     ? "heute um " + new Date(nextDue).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
     : new Date(nextDue).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "short" });
   const limit = fresh > 0 && newLeftToday() === 0;
-  const back = qDeck === "all" ? ["#home", "Zur Übersicht"] : ["#deck/" + qDeck, "Zurück zum Thema"];
   main.innerHTML = `<section class="empty">
     <div class="check">${icon("check")}</div>
     <h1>${limit ? "Tageslimit erreicht" : "Fertig für jetzt"}</h1>
@@ -194,11 +221,19 @@ function doneScreen() {
       : fresh ? "" : "Alle Karten in diesem Stapel sind gelernt."}
       ${when ? `<br>Nächste Wiederholung: <b>${when}</b>.` : ""}</p>
     ${limit ? `<button class="btn primary block" id="more">10 weitere neue Karten</button>` : ""}
-    <a class="btn ${limit ? "" : "primary "}block" href="${back[0]}">${back[1]}</a></section>`;
+    ${practiseHref ? `<a class="btn ${limit ? "" : "primary "}block" href="${practiseHref}">Trotzdem üben</a>` : ""}
+    <a class="btn block" href="${back[0]}">${back[1]}</a></section>`;
   $("#more")?.addEventListener("click", () => { L.extra = (L.extra || 0) + 10; save(); review(qDeck, qSub); });
 }
 
-function review(deckId, sub) { qDeck = deckId || "all"; qSub = sub || ""; Q = buildQueue(qDeck, qSub); next(); }
+function review(deckId, sub) { practice = false; qDeck = deckId || "all"; qSub = sub || ""; Q = buildQueue(qDeck, qSub); next(); }
+// Practise a subtopic again at any time (all cards you've seen there; all cards if none seen yet). Doesn't change the schedule.
+function practise(deckId, sub) {
+  practice = true; qDeck = deckId; qSub = sub || "";
+  const scope = allCards().filter(c => inScope(c, qDeck, qSub));
+  const seen = scope.filter(c => S.cards[c.id]);
+  Q = shuffle((seen.length ? seen : scope).slice()); next();
+}
 function next() {
   cur = Q.shift(); shown = false;
   if (!cur) { doneScreen(); return; }
@@ -211,7 +246,7 @@ function drawCard() {
   main.innerHTML = `<section class="review" style="gap:16px">
     <header class="rv-head">
       <a class="round" href="${qDeck === "all" ? "#home" : "#deck/" + qDeck}" aria-label="Lernen beenden">${icon("close")}</a>
-      <span class="small muted num">${esc(deckTitle(cur.deck))} · ${esc(subTitle(cur.deck, cur.sub))} · noch ${Q.length + 1}</span>
+      <span class="small muted num">${practice ? "Üben · " : ""}${esc(deckTitle(cur.deck))} · ${esc(subTitle(cur.deck, cur.sub))} · noch ${Q.length + 1}</span>
       <span class="spacer"></span>
     </header>
     <article class="panel card" id="card">

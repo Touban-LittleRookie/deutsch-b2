@@ -23,7 +23,7 @@ const ICONS = {
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
 // ---------- state ----------
-const defaults = () => ({ cards: {}, custom: [], log: {}, settings: { newPerDay: 20, dir: "de", dirByDeck: {}, exam: "2027-02-19", lastDeck: "K1", autoSpeak: false } });
+const defaults = () => ({ cards: {}, custom: [], log: {}, settings: { newPerDay: 20, dir: "de", dirByDeck: {}, exam: "2027-02-19", lastDeck: "T1", autoSpeak: false } });
 // Exam-production topics start with the meaning in front; the rest follow the global setting
 const DIR_DEFAULT = { RM: "en", VP: "en" };
 const DIRS = [["de", "Deutsch → Bedeutung"], ["en", "Bedeutung → Deutsch"], ["mix", "Gemischt"]];
@@ -36,14 +36,17 @@ function load() {
   } catch (e) { /* corrupted storage: start fresh */ }
   return defaults();
 }
-// Cards that moved to another topic keep their progress; own words of a removed topic go to K1
+// Cards that moved to another topic keep their progress; own words and settings of a removed topic follow it (DECK_MOVED)
 function migrate(s) {
   Object.entries(typeof MOVED === "object" ? MOVED : {}).forEach(([to, from]) => {
     if (s.cards[from] && !s.cards[to]) { s.cards[to] = s.cards[from]; delete s.cards[from]; }
   });
   const ids = new Set(DECKS.map(d => d.id));
-  s.custom.forEach(c => { if (!ids.has(c.deck)) c.deck = "K1"; });
-  if (!ids.has(s.settings.lastDeck)) s.settings.lastDeck = "K1";
+  const moveDeck = id => ids.has(id) ? id : (typeof DECK_MOVED === "object" && DECK_MOVED[id]) || "T1";
+  s.custom.forEach(c => { c.deck = moveDeck(c.deck); });
+  s.settings.lastDeck = moveDeck(s.settings.lastDeck);
+  const dirs = s.settings.dirByDeck || {};
+  Object.keys(dirs).forEach(id => { if (!ids.has(id)) { const to = moveDeck(id); if (!(to in dirs)) dirs[to] = dirs[id]; delete dirs[id]; } });
   return s;
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }

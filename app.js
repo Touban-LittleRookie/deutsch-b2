@@ -165,7 +165,7 @@ function deckRow(d) {
 }
 
 const LEVELS = ["A1", "A2", "B1", "B2", "Eigene"];
-const LEVEL_NAMES = { A1: "Menschen · Grundlagen", A2: "Begegnungen A2", B1: "Begegnungen B1", B2: "Erkundungen B2", Eigene: "Meine Wörter" };
+const LEVEL_NAMES = { A1: "Menschen · Grundlagen", A2: "Begegnungen A2", B1: "Begegnungen B1 · Wortschatz B1", B2: "Erkundungen B2 · Wortschatz B2", Eigene: "Meine Wörter" };
 // Grand topic: subtopics grouped by level (A1 → B2), each learned on its own
 function deck(deckId) {
   const d = DECKS.find(x => x.id === deckId);

@@ -28,11 +28,11 @@ Progress lives on each device separately. Learn on the phone. To move progress: 
 
 ## 2. Where the vocabulary comes from
 
-1. **Built-in decks (2,190 cards):** the **10 exam themes** from Herr Mohammed's material, in the same order as the Themenbuch (*00 DEUTSCH INTENSIV B2 NACH PRÜFUNGSTHEMEN (persönlich).pdf*): Thema 0 = *Redemittel (Prüfung)*, then T1 Arbeit und Beruf, T2 Studium, T3 Umwelt, T4 Konsum, T5 Medien, T6 Wohnen, T7 Gesundheit, T8 Reisen/Kultur/Freizeit, T9 Gesellschaft. Plus *Unregelmäßige Verben* and *Verben mit Präpositionen*. Inside each theme the subtopics run **by level**, from what you must already know up to B2:
+1. **Built-in decks (2,500 cards):** the **10 exam themes** from Herr Mohammed's material, in the same order as the Themenbuch (*00 DEUTSCH INTENSIV B2 NACH PRÜFUNGSTHEMEN (persönlich).pdf*): Thema 0 = *Redemittel (Prüfung)*, then T1 Arbeit und Beruf, T2 Studium, T3 Umwelt, T4 Konsum, T5 Medien, T6 Wohnen, T7 Gesundheit, T8 Reisen/Kultur/Freizeit, T9 Gesellschaft. Plus *Unregelmäßige Verben* and *Verben mit Präpositionen*. Inside each theme the subtopics run **by level**, from what you must already know up to B2:
    - **A1 · Menschen** – your Menschen summary notes, Lektionen 1–24 (mapped to the Erkundungen topic)
    - **A2 · Begegnungen A2** – your Kapitel notes (Wortschatz, Redemittel) + the book's Rückblick pages
-   - **B1 · Begegnungen B1** – your B1 Kapitel notes + the book's Wichtige Redemittel
-   - **B2 · Erkundungen B2** – the Rückblick subtopics, named with their old Kapitel (e.g. „Erkundungen K4 · Am Telefon“)
+   - **B1 · Begegnungen B1** – your B1 Kapitel notes + the book's Wichtige Redemittel; for T2 and T3 also the word lists of *Deutsch intensiv Wortschatz B1* (K5 Lernen, K9 Umwelt)
+   - **B2 · Erkundungen B2** – the Rückblick subtopics, named with their old Kapitel (e.g. „Erkundungen K4 · Am Telefon“); for T1–T3 also the word lists of *Deutsch intensiv Wortschatz B2* (K7 Studium und Arbeit, K10 Umwelt und Zukunft)
    - **Basiswortschatz (Zusatz)** – extra B2 topic words written for this app, not from your books; do these last
 
    **How to use it:** in the week of a theme, open it and go top to bottom: close the A1/A2 gaps fast, then B1, then B2. Keep *Redemittel* and the two verb decks running all the time. In the first week, run through the A1 subtopics of every theme once (the B1/B2 books only review the level directly below, not A1).
